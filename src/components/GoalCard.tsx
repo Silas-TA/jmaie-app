@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Trash2 } from "lucide-react";
 import { deleteGoal, updateGoalAmount } from "@/app/actions";
+import { unwrap, report } from "@/lib/unwrap";
 
 const fmt = (n: number) => n.toLocaleString("en-GB", { maximumFractionDigits: 0 });
 
@@ -20,7 +21,7 @@ export default function GoalCard({ g }: { g: { id: string; name: string; target:
           <p className="num text-sm text-muted">€{fmt(g.current)} of €{fmt(g.target)}</p>
         </div>
         <button aria-label="Delete goal" className="rounded-md p-1.5 text-muted hover:text-bad"
-          onClick={() => confirm(`Delete goal "${g.name}"?`) && start(() => deleteGoal(g.id))}>
+          onClick={() => confirm(`Delete goal "${g.name}"?`) && start(() => report(deleteGoal(g.id)))}>
           <Trash2 size={14} />
         </button>
       </div>
@@ -34,7 +35,7 @@ export default function GoalCard({ g }: { g: { id: string; name: string; target:
           e.preventDefault();
           const n = Number(add.replace(",", "."));
           if (!n) return;
-          start(async () => { await updateGoalAmount(g.id, g.current + n); setAdd(""); setVal(String(g.current + n)); });
+          start(async () => { await unwrap(updateGoalAmount(g.id, g.current + n)); setAdd(""); setVal(String(g.current + n)); });
         }}
       >
         <input className="input num !py-1.5 text-sm" inputMode="decimal" placeholder="Add €" value={add} onChange={(e) => setAdd(e.target.value)} />
@@ -44,7 +45,7 @@ export default function GoalCard({ g }: { g: { id: string; name: string; target:
         <summary className="cursor-pointer">Set exact balance</summary>
         <div className="mt-2 flex gap-2">
           <input className="input num !py-1.5 text-sm" inputMode="decimal" value={val} onChange={(e) => setVal(e.target.value)} />
-          <button className="btn-ghost !py-1.5" disabled={pending} onClick={() => start(() => updateGoalAmount(g.id, Number(val.replace(",", ".")) || 0))}>Save</button>
+          <button className="btn-ghost !py-1.5" disabled={pending} onClick={() => start(() => report(updateGoalAmount(g.id, Number(val.replace(",", ".")) || 0)))}>Save</button>
         </div>
       </details>
     </div>

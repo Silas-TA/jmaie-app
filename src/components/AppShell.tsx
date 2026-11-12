@@ -8,7 +8,10 @@ import {
 } from "lucide-react";
 import clsx from "clsx";
 
-const SECTIONS = [
+type Features = { icut: boolean; plans: boolean; ai: boolean };
+type Item = { href: string; label: string; icon: typeof Wallet; needs?: keyof Features };
+
+const SECTIONS: { title: string; items: Item[] }[] = [
   {
     title: "",
     items: [{ href: "/", label: "Overview", icon: LayoutDashboard }],
@@ -18,14 +21,14 @@ const SECTIONS = [
     items: [
       { href: "/money", label: "Transactions", icon: Wallet },
       { href: "/money/budget", label: "Budget & savings", icon: PieChart },
-      { href: "/cuts", label: "iCut bookings", icon: Scissors },
+      { href: "/cuts", label: "iCut bookings", icon: Scissors, needs: "icut" },
     ],
   },
   {
     title: "Health",
     items: [
       { href: "/health", label: "Today's food", icon: Salad },
-      { href: "/health/meals", label: "Meal plan", icon: BookOpen },
+      { href: "/health/meals", label: "Meal plan", icon: BookOpen, needs: "plans" },
       { href: "/health/gym", label: "Gym", icon: Dumbbell },
       { href: "/health/progress", label: "Progress", icon: LineChart },
     ],
@@ -53,9 +56,13 @@ function isActive(path: string, href: string) {
   return path.startsWith(href);
 }
 
-export default function AppShell({ children }: { children: React.ReactNode }) {
+export default function AppShell({ children, user }: {
+  children: React.ReactNode;
+  user: { username: string; features: Features } | null;
+}) {
   const path = usePathname();
-  if (path.startsWith("/login")) return <>{children}</>;
+  if (path.startsWith("/login") || path.startsWith("/invite") || !user) return <>{children}</>;
+  const show = (i: { needs?: keyof Features }) => !i.needs || user.features[i.needs];
 
   return (
     <div className="min-h-dvh lg:flex">
@@ -70,7 +77,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             <div key={s.title || "top"}>
               {s.title && <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted">{s.title}</p>}
               <ul className="space-y-0.5">
-                {s.items.map(({ href, label, icon: Icon }) => (
+                {s.items.filter(show).map(({ href, label, icon: Icon }) => (
                   <li key={href}>
                     <Link
                       href={href}
@@ -88,6 +95,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           ))}
         </nav>
+        <p className="mb-1 truncate px-3 text-xs text-muted">Signed in as <span className="text-ink">{user.username}</span></p>
         <form action="/api/logout" method="post">
           <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted hover:bg-raised hover:text-ink">
             <LogOut size={17} /> Sign out

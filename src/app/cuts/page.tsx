@@ -1,12 +1,17 @@
-import { PageHeader, MonthNav, Tabs, MONEY_TABS, Stat } from "@/components/ui";
+import { MoneyTabs } from "@/components/NavTabs";
+import { PageHeader, MonthNav, Stat } from "@/components/ui";
 import { CutEntry, CutActivity } from "@/components/Bookings";
 import { getBookings, getBudget, getClientNames, getTransactions } from "@/lib/finance";
 import { eur, parseYM, todayISO } from "@/lib/dates";
 import { PLAN_INCOME } from "@/lib/plan/budget";
 
+import { redirect } from "next/navigation";
+import { me } from "@/lib/session";
+
 export const dynamic = "force-dynamic";
 
 export default async function CutsPage({ searchParams }: { searchParams: { year?: string; month?: string } }) {
+  if (!(await me()).features.icut) redirect("/money");
   const { year, month } = parseYM(searchParams);
   const [bookings, clients, budget, txs] = await Promise.all([
     getBookings(year, month), getClientNames(), getBudget(year, month), getTransactions(year, month),
@@ -23,7 +28,7 @@ export default async function CutsPage({ searchParams }: { searchParams: { year?
   return (
     <>
       <PageHeader eyebrow="Money" title="iCut business" right={<MonthNav base="/cuts" year={year} month={month} />} />
-      <Tabs items={MONEY_TABS} active="/cuts" />
+      <MoneyTabs active="/cuts" />
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Haircut income" value={eur(haircutIncome)} tone="good" sub={`${bookings.filter((b) => b.paid).length} paid cuts logged · ${eur(paid)}`} />
         <Stat label="Unpaid" value={eur(unpaid)} />

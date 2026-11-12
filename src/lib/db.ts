@@ -102,6 +102,47 @@ export function ensureSchema(): Promise<void> {
           INSERT INTO app_settings (key, value) VALUES ('migrated_savings', 'true') ON CONFLICT (key) DO NOTHING;
         `)
       )
+      // Accounts. Existing data belongs to the owner ("owner"); every table gets a
+      // user_id once, and new rows must always say whose they are (no default).
+      .then(() =>
+        pool().query(`
+          CREATE TABLE IF NOT EXISTS users (
+            id text PRIMARY KEY,
+            username text NOT NULL,
+            password_hash text,
+            is_owner boolean NOT NULL DEFAULT false,
+            features text NOT NULL DEFAULT '{}',
+            invite_hash text,
+            invite_expires timestamptz,
+            created_at timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+          );
+          CREATE UNIQUE INDEX IF NOT EXISTS users_username_key ON users (lower(username));
+          INSERT INTO users (id, username, is_owner, features)
+          VALUES ('owner', 'silas', true, '{"icut":true,"plans":true,"ai":true}')
+          ON CONFLICT (id) DO NOTHING;
+
+          DO $$
+          DECLARE t text;
+          BEGIN
+            IF NOT EXISTS (SELECT 1 FROM app_settings WHERE key = 'migrated_users') THEN
+              FOREACH t IN ARRAY ARRAY['categories','budgets','transactions','haircut_clients','haircut_bookings','goals',
+                                       'ai_conversations','csv_imports','monthly_savings','meal_logs','body_weights','workout_sets'] LOOP
+                IF to_regclass(t) IS NOT NULL THEN
+                  EXECUTE format('ALTER TABLE %I ADD COLUMN IF NOT EXISTS user_id text NOT NULL DEFAULT %L', t, 'owner');
+                  EXECUTE format('ALTER TABLE %I ALTER COLUMN user_id DROP DEFAULT', t);
+                  EXECUTE format('CREATE INDEX IF NOT EXISTS %I ON %I (user_id)', t || '_user_idx', t);
+                END IF;
+              END LOOP;
+              ALTER TABLE body_weights DROP CONSTRAINT IF EXISTS body_weights_date_key;
+              CREATE UNIQUE INDEX IF NOT EXISTS body_weights_user_date_key ON body_weights (user_id, date);
+              ALTER TABLE workout_sets DROP CONSTRAINT IF EXISTS workout_sets_date_exercise_key_set_index_key;
+              CREATE UNIQUE INDEX IF NOT EXISTS workout_sets_user_key ON workout_sets (user_id, date, exercise_key, set_index);
+              UPDATE app_settings SET key = 'owner:' || key WHERE key IN ('current_batch', 'include_haircut', 'section_labels');
+              INSERT INTO app_settings (key, value) VALUES ('migrated_users', 'true') ON CONFLICT (key) DO NOTHING;
+            END IF;
+          END $$;
+        `)
+      )
       .then(() => undefined)
       .catch((e) => {
         g.__pfSchema = undefined;
@@ -109,6 +150,15 @@ export function ensureSchema(): Promise<void> {
       });
   }
   return g.__pfSchema;
+}
+
+/** Per-account settings (stored as "<userId>:<key>"). */
+export async function getUserSetting(userId: string, key: string): Promise<string | null> {
+  return getSetting(`${userId}:${key}`);
+}
+
+export async function setUserSetting(userId: string, key: string, value: string): Promise<void> {
+  return setSetting(`${userId}:${key}`, value);
 }
 
 export async function getSetting(key: string): Promise<string | null> {

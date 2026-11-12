@@ -1,5 +1,8 @@
+import { HealthTabs } from "@/components/NavTabs";
+import { redirect } from "next/navigation";
+import { me } from "@/lib/session";
 import { AlertTriangle, ChefHat, Pill, ShoppingCart, TrendingUp } from "lucide-react";
-import { PageHeader, Tabs, HEALTH_TABS, Card } from "@/components/ui";
+import { PageHeader, Card } from "@/components/ui";
 import {
   RECIPES, TARGETS, SLOTS, GASTRITIS_RULES, SUPPLEMENTS, SUPPLEMENT_NOTE, ADJUST_RULES, WEEKLY_SHOP, WHY_FOUR_MEALS, PROFILE, type Recipe,
 } from "@/lib/plan/nutrition";
@@ -63,7 +66,10 @@ function RecipeCard({ r }: { r: Recipe }) {
   );
 }
 
-export default function MealsPage() {
+export const dynamic = "force-dynamic";
+
+export default async function MealsPage() {
+  if (!(await me()).features.plans) redirect("/health");
   const mains = RECIPES.filter((r) => r.kind === "main");
   const breakfasts = RECIPES.filter((r) => r.kind === "breakfast");
   const snacks = RECIPES.filter((r) => r.kind === "snack");
@@ -71,7 +77,7 @@ export default function MealsPage() {
   return (
     <>
       <PageHeader eyebrow="Health" title="Meal plan" sub={`Lean bulk: ${PROFILE.startKg} kg → ${PROFILE.goalKg} kg, gentle on the stomach.`} />
-      <Tabs items={HEALTH_TABS} active="/health/meals" />
+      <HealthTabs active="/health/meals" />
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[

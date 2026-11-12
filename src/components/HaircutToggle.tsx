@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import clsx from "clsx";
 import { Scissors } from "lucide-react";
 import { setIncludeHaircut } from "@/app/actions";
+import { unwrap, report } from "@/lib/unwrap";
 
 /** Switch: count haircut income (and iCut costs) in the main totals or not. */
 export default function HaircutToggle({ on, compact = false }: { on: boolean; compact?: boolean }) {
@@ -14,7 +15,7 @@ export default function HaircutToggle({ on, compact = false }: { on: boolean; co
     start(async () => {
       const next = !value;
       setValue(next);
-      await setIncludeHaircut(next);
+      await unwrap(setIncludeHaircut(next));
     });
 
   return (

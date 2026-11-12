@@ -5,6 +5,7 @@ import { useEffect, useState, useTransition } from "react";
 import clsx from "clsx";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { addCategoryRow, deleteCategoryRow, moveCategory, renameCategory, renameSection, setBudget, setCategoryActual } from "@/app/actions";
+import { unwrap, report } from "@/lib/unwrap";
 import { isHaircutExpense, type Section } from "@/lib/plan/budget";
 import HaircutToggle from "./HaircutToggle";
 
@@ -49,7 +50,7 @@ function SectionCard({ s, rows, year, month, includeHaircut, sections }: {
   const act = counted.reduce((a, r) => a + r.actual, 0);
 
   const saveLabel = () => {
-    if (label.trim() && label.trim() !== s.label) start(() => renameSection(s.type, label));
+    if (label.trim() && label.trim() !== s.label) start(() => report(renameSection(s.type, label)));
     else setLabel(s.label);
   };
 
@@ -139,7 +140,7 @@ function Line({ r, income, year, month, includeHaircut, excluded, sections, curr
     });
 
   const saveName = () => {
-    if (name.trim() && name.trim() !== r.name) run(() => renameCategory(r.id, name));
+    if (name.trim() && name.trim() !== r.name) run(() => report(renameCategory(r.id, name)));
     else setName(r.name);
   };
 
@@ -147,7 +148,7 @@ function Line({ r, income, year, month, includeHaircut, excluded, sections, curr
     const x = sections.find((y) => y.type === type);
     if (!x) return;
     if (x.income !== income && !confirm(`Move "${r.name}" to ${x.label}?\n\nIts past entries will count as ${x.income ? "income" : "spending"} from now on.`)) return;
-    run(() => moveCategory(r.id, type));
+    run(() => report(moveCategory(r.id, type)));
   };
 
   return (
@@ -183,7 +184,7 @@ function Line({ r, income, year, month, includeHaircut, excluded, sections, curr
                   className="chip flex items-center gap-1 !py-1 text-xs text-bad hover:border-bad"
                   onClick={() =>
                     confirm(`Delete "${r.name}"?\n\nThis removes it and this month's amounts for it. Entries from earlier months stay in your history.`) &&
-                    run(() => deleteCategoryRow(r.id, year, month))
+                    run(() => report(deleteCategoryRow(r.id, year, month)))
                   }
                 >
                   <Trash2 size={12} /> Delete
@@ -202,7 +203,7 @@ function Line({ r, income, year, month, includeHaircut, excluded, sections, curr
           {!noBudget && (
             <label className="text-[11px] uppercase text-muted sm:contents">
               <span className="sm:hidden">Budget</span>
-              <MoneyInput label={`Budget for ${r.name}`} value={r.budgeted} onSave={(v) => run(() => setBudget(r.id, year, month, num(v)))} />
+              <MoneyInput label={`Budget for ${r.name}`} value={r.budgeted} onSave={(v) => run(() => report(setBudget(r.id, year, month, num(v))))} />
             </label>
           )}
           <label className="text-[11px] uppercase text-muted sm:contents">
@@ -212,7 +213,7 @@ function Line({ r, income, year, month, includeHaircut, excluded, sections, curr
                 {fmt(r.actual)}
               </Link>
             ) : (
-              <MoneyInput label={`Actual for ${r.name}`} value={r.actual} onSave={(v) => run(() => setCategoryActual(r.id, year, month, v))} />
+              <MoneyInput label={`Actual for ${r.name}`} value={r.actual} onSave={(v) => run(() => report(setCategoryActual(r.id, year, month, v)))} />
             )}
           </label>
           {!noBudget && (
@@ -260,7 +261,7 @@ function AddRow({ type, year, month, locked, noBudget = false }: { type: string;
         setErr("");
         start(async () => {
           try {
-            await addCategoryRow({ name: f.name, type, year, month, budget: noBudget ? "" : f.budget, actual: locked ? "" : f.actual });
+            await unwrap(addCategoryRow({ name: f.name, type, year, month, budget: noBudget ? "" : f.budget, actual: locked ? "" : f.actual }));
             setF({ name: "", budget: "", actual: "" });
             setOpen(false);
           } catch (e) {

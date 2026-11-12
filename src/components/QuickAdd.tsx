@@ -4,6 +4,7 @@ import { useMemo, useRef, useState, useTransition } from "react";
 import clsx from "clsx";
 import { Check, Plus } from "lucide-react";
 import { addTransaction } from "@/app/actions";
+import { unwrap, report } from "@/lib/unwrap";
 import type { Section } from "@/lib/plan/budget";
 
 type Cat = { id: string; name: string; type: string; color: string };
@@ -56,7 +57,7 @@ export default function QuickAdd({ categories, frequent, today, sections }: { ca
     }
     start(async () => {
       try {
-        await addTransaction({ direction, amount, date, categoryId, description: desc });
+        await unwrap(addTransaction({ direction, amount, date, categoryId, description: desc }));
         setAmount("");
         setDesc("");
         setCategoryId(null);

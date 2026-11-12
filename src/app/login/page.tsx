@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Lock } from "lucide-react";
 
 export default function LoginPage() {
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -15,11 +16,11 @@ export default function LoginPage() {
     const res = await fetch("/api/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password }),
+      body: JSON.stringify({ username, password }),
     });
     if (res.ok) {
       const next = new URLSearchParams(window.location.search).get("next");
-      window.location.href = next && next.startsWith("/") ? next : "/";
+      window.location.href = next && next.startsWith("/") && !next.startsWith("//") ? next : "/";
     } else {
       const j = await res.json().catch(() => ({}));
       setError(j.error || "Could not sign in");
@@ -39,14 +40,21 @@ export default function LoginPage() {
             <p className="text-sm text-muted">Money, food and training</p>
           </div>
         </div>
-        <label className="label" htmlFor="pw">
-          Password
-        </label>
+        <label className="label" htmlFor="user">Username</label>
+        <input
+          id="user"
+          className="input"
+          autoFocus
+          autoCapitalize="none"
+          autoComplete="username"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+        />
+        <label className="label mt-4" htmlFor="pw">Password</label>
         <input
           id="pw"
           type="password"
           className="input"
-          autoFocus
           autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}

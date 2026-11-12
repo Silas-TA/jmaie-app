@@ -4,29 +4,30 @@ import { useState, useTransition } from "react";
 import clsx from "clsx";
 import { Check, Plus, Trash2, Utensils, X } from "lucide-react";
 import { deleteMeal, logCustomFood, logRecipe, setCurrentBatch } from "@/app/actions";
+import { unwrap, report } from "@/lib/unwrap";
 import { RECIPES, SLOTS, MAIN_ROTATION, recipeByKey } from "@/lib/plan/nutrition";
 import { COMMON_FOODS } from "@/lib/plan/foods";
 
 type Meal = { id: string; slot: string; recipeKey: string | null; name: string; kcal: number; protein: number };
 type Food = { name: string; kcal: number; protein: number; carbs?: number; fat?: number };
 
-export default function DayFood({ date, meals, batch, recent }: { date: string; meals: Meal[]; batch: string; recent: Food[] }) {
+export default function DayFood({ date, meals, batch, recent, plans = true }: { date: string; meals: Meal[]; batch: string; recent: Food[]; plans?: boolean }) {
   const [pending, start] = useTransition();
   const [customFor, setCustomFor] = useState<string | null>(null);
   const [choice, setChoice] = useState<Record<string, string>>({});
 
   return (
     <div className={clsx("space-y-4", pending && "opacity-70")}>
-      <div className="card flex flex-wrap items-center gap-3 p-4">
+      {plans && <div className="card flex flex-wrap items-center gap-3 p-4">
         <Utensils size={18} className="text-accent" />
         <div className="mr-auto">
           <p className="text-sm font-medium">Cooking this batch</p>
           <p className="text-xs text-muted">Lunch and dinner use this until you switch</p>
         </div>
-        <select aria-label="Current batch" className="input !w-auto max-w-full !py-2" value={batch} onChange={(e) => start(() => setCurrentBatch(e.target.value))}>
+        <select aria-label="Current batch" className="input !w-auto max-w-full !py-2" value={batch} onChange={(e) => start(() => report(setCurrentBatch(e.target.value)))}>
           {MAIN_ROTATION.map((k) => <option key={k} value={k}>{recipeByKey(k)!.name}</option>)}
         </select>
-      </div>
+      </div>}
 
       {SLOTS.map((slot) => {
         const logged = meals.filter((m) => m.slot === slot.key);
@@ -36,8 +37,8 @@ export default function DayFood({ date, meals, batch, recent }: { date: string; 
         return (
           <section key={slot.key} className="card p-4">
             <div className="flex items-baseline justify-between gap-2">
-              <h3 className="font-semibold">{slot.label}</h3>
-              <span className="text-xs text-muted">{slot.time}</span>
+              <h3 className="font-semibold">{plans ? slot.label : slot.label.replace("Afternoon snack", "Snacks")}</h3>
+              {plans && <span className="text-xs text-muted">{slot.time}</span>}
             </div>
 
             {logged.length > 0 ? (
@@ -47,10 +48,14 @@ export default function DayFood({ date, meals, batch, recent }: { date: string; 
                     <Check size={16} className="shrink-0 text-good" />
                     <span className="min-w-0 flex-1 truncate text-sm">{m.name}</span>
                     <span className="num text-xs text-muted">{m.kcal} kcal · {m.protein} g P</span>
-                    <button aria-label="Remove" className="rounded p-1 text-muted hover:text-bad" onClick={() => start(() => deleteMeal(m.id))}><Trash2 size={14} /></button>
+                    <button aria-label="Remove" className="rounded p-1 text-muted hover:text-bad" onClick={() => start(() => report(deleteMeal(m.id)))}><Trash2 size={14} /></button>
                   </li>
                 ))}
               </ul>
+            ) : !plans ? (
+              customFor !== slot.key && (
+                <button className="btn-ghost mt-3 !py-1.5 text-sm" onClick={() => setCustomFor(slot.key)}><Plus size={14} /> Add food</button>
+              )
             ) : (
               <>
                 {options.length > 1 && (
@@ -68,7 +73,7 @@ export default function DayFood({ date, meals, batch, recent }: { date: string; 
                     <p className="truncate text-sm">{r.name}</p>
                     <p className="num text-xs text-muted">{r.perPortion.kcal} kcal · {r.perPortion.protein} g protein</p>
                   </div>
-                  <button className="btn-primary" onClick={() => start(() => logRecipe(date, slot.key, selected))}><Check size={16} /> Ate it</button>
+                  <button className="btn-primary" onClick={() => start(() => report(logRecipe(date, slot.key, selected)))}><Check size={16} /> Ate it</button>
                   <button className="btn-ghost" onClick={() => setCustomFor(slot.key)}>Something else</button>
                 </div>
               </>
@@ -91,7 +96,7 @@ export default function DayFood({ date, meals, batch, recent }: { date: string; 
             <li key={m.id} className="flex items-center gap-3 rounded-xl bg-raised px-3 py-2.5">
               <span className="min-w-0 flex-1 truncate text-sm">{m.name}</span>
               <span className="num text-xs text-muted">{m.kcal} kcal · {m.protein} g P</span>
-              <button aria-label="Remove" className="rounded p-1 text-muted hover:text-bad" onClick={() => start(() => deleteMeal(m.id))}><Trash2 size={14} /></button>
+              <button aria-label="Remove" className="rounded p-1 text-muted hover:text-bad" onClick={() => start(() => report(deleteMeal(m.id)))}><Trash2 size={14} /></button>
             </li>
           ))}
         </ul>
@@ -110,7 +115,7 @@ function Custom({ date, slot, recent, onClose }: { date: string; slot: string; r
   const save = (food: Food) =>
     start(async () => {
       try {
-        await logCustomFood(date, slot, food);
+        await unwrap(logCustomFood(date, slot, food));
         onClose();
       } catch (e) {
         setErr(e instanceof Error ? e.message : "Could not save");

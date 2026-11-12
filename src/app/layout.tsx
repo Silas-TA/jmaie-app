@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import AppShell from "@/components/AppShell";
+import { getUser } from "@/lib/session";
 
 export const metadata: Metadata = {
   title: "Jmaie",
@@ -14,7 +15,8 @@ export const viewport: Viewport = {
   themeColor: "#0B0B0D",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const user = await getUser().catch(() => null);
   return (
     <html lang="en" data-theme="dark" suppressHydrationWarning>
       <head>
@@ -26,7 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body>
-        <AppShell>{children}</AppShell>
+        <AppShell user={user && { username: user.username, features: user.features }}>{children}</AppShell>
       </body>
     </html>
   );

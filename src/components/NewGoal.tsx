@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Plus } from "lucide-react";
 import { addGoal } from "@/app/actions";
+import { unwrap, report } from "@/lib/unwrap";
 
 export default function NewGoal() {
   const [name, setName] = useState("");
@@ -17,7 +18,7 @@ export default function NewGoal() {
         setErr("");
         start(async () => {
           try {
-            await addGoal(name, Number(target.replace(",", ".")));
+            await unwrap(addGoal(name, Number(target.replace(",", "."))));
             setName("");
             setTarget("");
           } catch (e) {

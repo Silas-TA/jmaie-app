@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Check } from "lucide-react";
 import { logWeight } from "@/app/actions";
+import { unwrap, report } from "@/lib/unwrap";
 
 export default function WeightForm({ date, current }: { date: string; current: number | null }) {
   const [kg, setKg] = useState(current ? String(current) : "");
@@ -17,7 +18,7 @@ export default function WeightForm({ date, current }: { date: string; current: n
         setErr("");
         start(async () => {
           try {
-            await logWeight(date, kg);
+            await unwrap(logWeight(date, kg));
             setOk(true);
             setTimeout(() => setOk(false), 1500);
           } catch (e) {

@@ -1,24 +1,28 @@
+import { HealthTabs } from "@/components/NavTabs";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Dumbbell } from "lucide-react";
-import { PageHeader, Tabs, HEALTH_TABS, Card, Bar } from "@/components/ui";
+import { PageHeader, Card, Bar } from "@/components/ui";
 import DayFood from "@/components/DayFood";
 import WeightForm from "@/components/WeightForm";
-import { getCurrentBatch, getMeals, getRecentCustomFoods, getWeights } from "@/lib/health";
+import { getCurrentBatch, getMeals, getProgram, getRecentCustomFoods, getTargets, getWeights } from "@/lib/health";
+import { me } from "@/lib/session";
 import { addDays, prettyDate, todayISO, weekdayIndex } from "@/lib/dates";
-import { TARGETS, WHY_FOUR_MEALS } from "@/lib/plan/nutrition";
-import { dayForWeekday } from "@/lib/plan/training";
+import { WHY_FOUR_MEALS } from "@/lib/plan/nutrition";
 
 export const dynamic = "force-dynamic";
 
 export default async function HealthToday({ searchParams }: { searchParams: { date?: string } }) {
   const today = todayISO();
   const date = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.date ?? "") ? searchParams.date! : today;
-  const [meals, batch, recent, weights] = await Promise.all([getMeals(date), getCurrentBatch(), getRecentCustomFoods(), getWeights(30)]);
+  const plans = (await me()).features.plans;
+  const [meals, batch, recent, weights, targets, program] = await Promise.all([
+    getMeals(date), getCurrentBatch(), getRecentCustomFoods(), getWeights(30), getTargets(), getProgram(),
+  ]);
   const kcal = meals.reduce((a, m) => a + m.kcal, 0);
   const protein = meals.reduce((a, m) => a + m.protein, 0);
   const todaysWeight = weights.find((w) => w.date === date)?.kg ?? null;
   const lastWeight = weights.at(-1);
-  const gymDay = dayForWeekday(weekdayIndex(date));
+  const gymDay = program.find((d) => d.weekday === weekdayIndex(date)) ?? null;
 
   return (
     <>
@@ -33,25 +37,32 @@ export default async function HealthToday({ searchParams }: { searchParams: { da
           </div>
         }
       />
-      <Tabs items={HEALTH_TABS} active="/health" />
+      <HealthTabs active="/health" />
 
       <div className="grid gap-5 lg:grid-cols-[1fr_340px] lg:items-start">
         <div className="min-w-0 space-y-4">
           <div className="card grid grid-cols-2 gap-4 p-4">
             <div>
               <p className="text-xs uppercase tracking-wide text-muted">Calories</p>
-              <p className="num mt-1 text-2xl font-semibold">{kcal.toLocaleString("en-GB")}<span className="text-sm font-normal text-muted"> / {TARGETS.kcal.toLocaleString("en-GB")}</span></p>
-              <div className="mt-2"><Bar value={kcal} max={TARGETS.kcal} color="rgb(var(--warn))" /></div>
-              <p className="num mt-1 text-xs text-muted">{kcal >= TARGETS.kcal ? "Target reached" : `${(TARGETS.kcal - kcal).toLocaleString("en-GB")} kcal to go`}</p>
+              <p className="num mt-1 text-2xl font-semibold">{kcal.toLocaleString("en-GB")}{targets.kcal && <span className="text-sm font-normal text-muted"> / {targets.kcal.toLocaleString("en-GB")}</span>}</p>
+              {targets.kcal && <>
+                <div className="mt-2"><Bar value={kcal} max={targets.kcal} color="rgb(var(--warn))" /></div>
+                <p className="num mt-1 text-xs text-muted">{kcal >= targets.kcal ? "Target reached" : `${(targets.kcal - kcal).toLocaleString("en-GB")} kcal to go`}</p>
+              </>}
             </div>
             <div>
               <p className="text-xs uppercase tracking-wide text-muted">Protein</p>
-              <p className="num mt-1 text-2xl font-semibold">{protein}<span className="text-sm font-normal text-muted"> / {TARGETS.protein} g</span></p>
-              <div className="mt-2"><Bar value={protein} max={TARGETS.protein} color="rgb(var(--good))" /></div>
-              <p className="num mt-1 text-xs text-muted">{protein >= TARGETS.protein ? "Target reached" : `${TARGETS.protein - protein} g to go`}</p>
+              <p className="num mt-1 text-2xl font-semibold">{protein}{targets.protein ? <span className="text-sm font-normal text-muted"> / {targets.protein} g</span> : <span className="text-sm font-normal text-muted"> g</span>}</p>
+              {targets.protein && <>
+                <div className="mt-2"><Bar value={protein} max={targets.protein} color="rgb(var(--good))" /></div>
+                <p className="num mt-1 text-xs text-muted">{protein >= targets.protein ? "Target reached" : `${targets.protein - protein} g to go`}</p>
+              </>}
             </div>
+            {!targets.kcal && !targets.protein && (
+              <p className="col-span-2 text-xs text-muted">Want daily targets? Set calories and protein in <Link href="/settings" className="text-accent underline">Settings</Link>.</p>
+            )}
           </div>
-          <DayFood date={date} meals={meals} batch={batch} recent={recent} />
+          <DayFood date={date} meals={meals} batch={batch} recent={recent} plans={plans} />
         </div>
 
         <div className="min-w-0 space-y-4 lg:sticky lg:top-8">
@@ -67,17 +78,19 @@ export default async function HealthToday({ searchParams }: { searchParams: { da
               <Link href="/health/gym" className="flex items-center gap-3 rounded-xl bg-accent/10 p-3 hover:bg-accent/15">
                 <Dumbbell size={18} className="text-accent" />
                 <div>
-                  <p className="text-sm font-medium">{gymDay.title.split("·")[1]?.trim()}</p>
-                  <p className="text-xs text-muted">{gymDay.focus} · {gymDay.exercises.length} exercises</p>
+                  <p className="text-sm font-medium">{(gymDay.title.split("·")[1] ?? gymDay.title).trim()}</p>
+                  <p className="text-xs text-muted">{gymDay.focus ? `${gymDay.focus} · ` : ""}{gymDay.exercises.length} exercises</p>
                 </div>
               </Link>
             ) : (
-              <p className="text-sm text-muted">Rest day. A 30-minute walk is perfect.</p>
+              <p className="text-sm text-muted">{program.length ? "Rest day." : <>No training days yet. <Link href="/health/gym" className="text-accent underline">Set them up</Link>.</>}</p>
             )}
           </Card>
-          <Card title="Why 4 times a day?">
-            <p className="text-sm text-muted">{WHY_FOUR_MEALS}</p>
-          </Card>
+          {plans && (
+            <Card title="Why 4 times a day?">
+              <p className="text-sm text-muted">{WHY_FOUR_MEALS}</p>
+            </Card>
+          )}
         </div>
       </div>
     </>

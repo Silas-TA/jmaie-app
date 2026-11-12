@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import clsx from "clsx";
 import { Check, Plus, Minus, Trash2, Scissors, Package } from "lucide-react";
 import { addBooking, addBusinessExpense, deleteBooking, deleteTransaction, setBookingPaid } from "@/app/actions";
+import { unwrap, report } from "@/lib/unwrap";
 
 type B = { id: string; date: string; amount: number; paid: boolean; notes: string | null; client: string | null };
 type E = { id: string; date: string; amount: number; description: string };
@@ -40,10 +41,10 @@ export function CutEntry({ clients, today }: { clients: string[]; today: string 
         start(async () => {
           try {
             if (mode === "cut") {
-              await addBooking({ client, amount, date, paid });
+              await unwrap(addBooking({ client, amount, date, paid }));
               setClient("");
             } else {
-              await addBusinessExpense({ amount, date, description: what });
+              await unwrap(addBusinessExpense({ amount, date, description: what }));
               setWhat("");
               setAmount("");
             }
@@ -160,7 +161,7 @@ function CutRow({ b }: { b: B }) {
       <button
         aria-label={b.paid ? "Mark unpaid" : "Mark paid"}
         title={b.paid ? "Paid (tap to mark unpaid)" : "Unpaid (tap when paid)"}
-        onClick={() => start(() => setBookingPaid(b.id, !b.paid))}
+        onClick={() => start(() => report(setBookingPaid(b.id, !b.paid)))}
         className={clsx("flex h-6 w-6 shrink-0 items-center justify-center rounded-md border", b.paid ? "border-good bg-good text-white" : "border-line")}
       >
         {b.paid && <Check size={14} />}
@@ -170,7 +171,7 @@ function CutRow({ b }: { b: B }) {
         <p className="text-xs text-muted">Haircut{!b.paid && " · unpaid"}</p>
       </div>
       <span className={clsx("num text-sm font-semibold", b.paid ? "text-good" : "text-muted")}>+€{fmt(b.amount)}</span>
-      <button aria-label="Delete" className="rounded-md p-1.5 text-muted hover:text-bad" onClick={() => confirm("Delete this haircut?") && start(() => deleteBooking(b.id))}>
+      <button aria-label="Delete" className="rounded-md p-1.5 text-muted hover:text-bad" onClick={() => confirm("Delete this haircut?") && start(() => report(deleteBooking(b.id)))}>
         <Trash2 size={14} />
       </button>
     </li>
@@ -188,7 +189,7 @@ function ExpenseRow({ e }: { e: E }) {
       </div>
       <span className="num text-sm font-semibold text-bad">−€{fmt(e.amount)}</span>
       <button aria-label="Delete" className="rounded-md p-1.5 text-muted hover:text-bad"
-        onClick={() => confirm(`Delete "${e.description}" (€${fmt(e.amount)})?`) && start(() => deleteTransaction(e.id))}>
+        onClick={() => confirm(`Delete "${e.description}" (€${fmt(e.amount)})?`) && start(() => report(deleteTransaction(e.id)))}>
         <Trash2 size={14} />
       </button>
     </li>

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import clsx from "clsx";
 import { Pencil, Trash2, X, Check } from "lucide-react";
 import { deleteTransaction, updateTransaction } from "@/app/actions";
+import { unwrap, report } from "@/lib/unwrap";
 
 type Tx = {
   id: string; date: string; amount: number; direction: "income" | "expense"; description: string;
@@ -86,7 +87,7 @@ function Row({ tx, onEdit }: { tx: Tx; onEdit: () => void }) {
         <button aria-label="Edit" onClick={onEdit} className="rounded-md p-1.5 text-muted hover:bg-raised hover:text-ink"><Pencil size={14} /></button>
         <button
           aria-label="Delete"
-          onClick={() => confirm(`Delete "${clean}" (€${fmt(tx.amount)})?`) && start(() => deleteTransaction(tx.id))}
+          onClick={() => confirm(`Delete "${clean}" (€${fmt(tx.amount)})?`) && start(() => report(deleteTransaction(tx.id)))}
           className="rounded-md p-1.5 text-muted hover:bg-raised hover:text-bad"
         >
           <Trash2 size={14} />
@@ -103,7 +104,7 @@ function EditRow({ tx, categories, onDone }: { tx: Tx; categories: Cat[]; onDone
   const save = () =>
     start(async () => {
       try {
-        await updateTransaction(tx.id, { direction: v.direction, amount: v.amount, date: v.date, categoryId: v.categoryId, description: v.description });
+        await unwrap(updateTransaction(tx.id, { direction: v.direction, amount: v.amount, date: v.date, categoryId: v.categoryId, description: v.description }));
         onDone();
       } catch (e) {
         setErr(e instanceof Error ? e.message : "Could not save");

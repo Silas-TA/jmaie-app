@@ -11,7 +11,7 @@ const tooltipStyle = {
 };
 const short = (iso: string) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
-export function WeightChart({ data }: { data: { date: string; kg?: number; avg?: number; plan?: number }[] }) {
+export function WeightChart({ data, showPlan = true }: { data: { date: string; kg?: number; avg?: number; plan?: number }[]; showPlan?: boolean }) {
   return (
     <div className="h-72 w-full">
       <ResponsiveContainer>
@@ -21,7 +21,7 @@ export function WeightChart({ data }: { data: { date: string; kg?: number; avg?:
           <YAxis domain={["dataMin - 1", "dataMax + 1"]} {...axis} />
           <Tooltip {...tooltipStyle} labelFormatter={(l) => short(String(l))} formatter={(v: number, n: string) => [`${v} kg`, n]} />
           <Legend wrapperStyle={{ fontSize: 12 }} />
-          <Line type="monotone" dataKey="plan" name="Plan (0.375 kg/wk)" stroke="rgb(var(--muted))" strokeDasharray="5 5" dot={false} connectNulls />
+          {showPlan && <Line type="monotone" dataKey="plan" name="Plan (0.375 kg/wk)" stroke="rgb(var(--muted))" strokeDasharray="5 5" dot={false} connectNulls />}
           <Line type="monotone" dataKey="kg" name="Weigh-in" stroke="rgb(var(--accent))" strokeOpacity={0.35} dot={{ r: 2.5 }} connectNulls />
           <Line type="monotone" dataKey="avg" name="7-day average" stroke="rgb(var(--accent))" strokeWidth={2.5} dot={false} connectNulls />
         </LineChart>
@@ -30,7 +30,7 @@ export function WeightChart({ data }: { data: { date: string; kg?: number; avg?:
   );
 }
 
-export function CaloriesChart({ data, target }: { data: { date: string; kcal: number; protein: number }[]; target: number }) {
+export function CaloriesChart({ data, target }: { data: { date: string; kcal: number; protein: number }[]; target?: number }) {
   return (
     <div className="h-56 w-full">
       <ResponsiveContainer>
@@ -39,7 +39,7 @@ export function CaloriesChart({ data, target }: { data: { date: string; kcal: nu
           <XAxis dataKey="date" tickFormatter={short} {...axis} minTickGap={12} />
           <YAxis {...axis} />
           <Tooltip {...tooltipStyle} cursor={{ fill: "rgb(var(--raised))" }} labelFormatter={(l) => short(String(l))} />
-          <ReferenceLine y={target} stroke="rgb(var(--warn))" strokeDasharray="4 4" />
+          {target && <ReferenceLine y={target} stroke="rgb(var(--warn))" strokeDasharray="4 4" />}
           <Bar dataKey="kcal" name="kcal" fill="rgb(var(--warn))" radius={[4, 4, 0, 0]} maxBarSize={28} />
         </BarChart>
       </ResponsiveContainer>

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import clsx from "clsx";
 import { Check, ChevronDown, Info, RefreshCw } from "lucide-react";
 import { saveSet } from "@/app/actions";
+import { unwrap, report } from "@/lib/unwrap";
 import type { Day, Exercise } from "@/lib/plan/training";
 
 type SetState = { w: string; r: string; done: boolean };
@@ -44,12 +45,14 @@ export default function Workout({ day, date, initial, last }: {
         </div>
       </div>
 
-      <details className="card mb-4 p-4">
-        <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium">
-          Warm-up (5–8 min) <ChevronDown size={16} className="text-muted" />
-        </summary>
-        <ul className="mt-3 list-disc space-y-1 pl-4 text-sm text-muted">{day.warmup.map((w) => <li key={w}>{w}</li>)}</ul>
-      </details>
+      {day.warmup?.length > 0 && (
+        <details className="card mb-4 p-4">
+          <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium">
+            Warm-up (5–8 min) <ChevronDown size={16} className="text-muted" />
+          </summary>
+          <ul className="mt-3 list-disc space-y-1 pl-4 text-sm text-muted">{day.warmup.map((w) => <li key={w}>{w}</li>)}</ul>
+        </details>
+      )}
 
       <ol className="space-y-3">
         {day.exercises.map((ex, i) => (
@@ -82,7 +85,7 @@ function ExerciseCard({ n, ex, sets, last, onChange, date, dayKey }: {
     start(async () => {
       try {
         setErr("");
-        await saveSet({ date, dayKey, exerciseKey: ex.key, setIndex: i, weightKg: s.w === "" ? null : Number(s.w.replace(",", ".")), reps: s.r === "" ? null : Number(s.r), done: s.done });
+        await unwrap(saveSet({ date, dayKey, exerciseKey: ex.key, setIndex: i, weightKg: s.w === "" ? null : Number(s.w.replace(",", ".")), reps: s.r === "" ? null : Number(s.r), done: s.done }));
       } catch {
         setErr("Couldn't save. Check your connection.");
       }
@@ -110,13 +113,15 @@ function ExerciseCard({ n, ex, sets, last, onChange, date, dayKey }: {
             {ex.tag === "legs" && <span className="rounded bg-accent/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-accent">legs</span>}
             {ex.tag === "shoulder-care" && <span className="rounded bg-good/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-good">shoulder care</span>}
           </div>
-          <p className="num text-sm text-muted">{ex.sets} × {ex.reps} · rest {ex.rest}</p>
+          <p className="num text-sm text-muted">{ex.sets} × {ex.reps}{ex.rest ? ` · rest ${ex.rest}` : ""}</p>
           {lastText && <p className="num mt-0.5 text-xs text-muted">Last time: {lastText} kg×reps</p>}
           {!lastText && ex.startKg && <p className="mt-0.5 text-xs text-muted">Start: {ex.startKg}</p>}
         </div>
-        <button aria-label="How to do it" onClick={() => setOpen(!open)} className={clsx("rounded-lg p-2 text-muted hover:bg-raised hover:text-ink", open && "bg-raised text-ink")}>
-          <Info size={16} />
-        </button>
+        {(ex.cue || ex.swap) && (
+          <button aria-label="How to do it" onClick={() => setOpen(!open)} className={clsx("rounded-lg p-2 text-muted hover:bg-raised hover:text-ink", open && "bg-raised text-ink")}>
+            <Info size={16} />
+          </button>
+        )}
       </div>
       {open && (
         <div className="border-t border-line bg-raised/40 px-4 py-3 text-sm">

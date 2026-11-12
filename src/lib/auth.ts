@@ -9,20 +9,34 @@ function secret() {
   return new TextEncoder().encode(s);
 }
 
-export async function createSession(): Promise<string> {
-  return new SignJWT({ sub: "owner" })
+/** Signed login cookie; `sub` is the account id ("owner" for the original account). */
+export async function createSession(userId: string): Promise<string> {
+  return new SignJWT({ sub: userId })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${SESSION_TTL_DAYS}d`)
     .sign(secret());
 }
 
-export async function verifySession(token: string | undefined): Promise<boolean> {
-  if (!token) return false;
+/** Returns the account id in a valid session cookie, or null. */
+export async function readSession(token: string | undefined): Promise<string | null> {
+  if (!token) return null;
   try {
-    await jwtVerify(token, secret(), { algorithms: ["HS256"] });
-    return true;
+    const { payload } = await jwtVerify(token, secret(), { algorithms: ["HS256"] });
+    return typeof payload.sub === "string" ? payload.sub : null;
   } catch {
-    return false;
+    return null;
   }
 }
+
+export async function verifySession(token: string | undefined): Promise<boolean> {
+  return (await readSession(token)) !== null;
+}
+
+export const cookieOptions = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure: process.env.NODE_ENV === "production",
+  path: "/",
+  maxAge: SESSION_TTL_DAYS * 24 * 60 * 60,
+};
