@@ -1,6 +1,6 @@
 import { MoneyTabs } from "@/components/NavTabs";
 import Link from "next/link";
-import { Sparkles, Copy, ShieldCheck, TrendingUp, Info, ArrowRight } from "lucide-react";
+import { Sparkles, ShieldCheck, TrendingUp, Info, ArrowRight } from "lucide-react";
 import { PageHeader, MonthNav, Card } from "@/components/ui";
 import GoalCard from "@/components/GoalCard";
 import NewGoal from "@/components/NewGoal";
@@ -9,7 +9,7 @@ import { getBudget, getGoals, getSections, moneyOnly } from "@/lib/finance";
 import { eur, monthLabel, parseYM } from "@/lib/dates";
 import { PLAN_INCOME, PLAN_LINES, RULES, SAVINGS_PHASES, isHaircutExpense } from "@/lib/plan/budget";
 import { INVESTING_BASICS, LITHUANIA_TAX, INVESTING_SOURCES } from "@/lib/plan/investing";
-import { applySuggestedPlan, copyPreviousBudget, createStarterGoals } from "@/app/actions";
+import { applySuggestedPlan, createStarterGoals } from "@/app/actions";
 import { me } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +33,6 @@ export default async function BudgetPage({ searchParams }: { searchParams: { yea
   const planTotal = planByGroup.reduce((a, g) => a + g.amount, 0);
 
   const apply = applySuggestedPlan.bind(null, year, month);
-  const copy = copyPreviousBudget.bind(null, year, month);
 
   return (
     <>
@@ -65,11 +64,8 @@ export default async function BudgetPage({ searchParams }: { searchParams: { yea
             contract ends and that €211 a month can go to savings too.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <ActionButton action={apply} className="btn-primary" confirmText={`Set ${monthLabel(year, month)}'s budget to the suggested plan? Existing amounts for those categories will be replaced.`}>
-              <Sparkles size={16} /> Use suggested plan for {monthLabel(year, month)}
-            </ActionButton>
-            <ActionButton action={copy} confirmText="Copy every budget amount from last month into this month?">
-              <Copy size={16} /> Copy last month
+            <ActionButton action={apply} className="btn-primary" confirmText={`Set the budget to the suggested plan from ${monthLabel(year, month)} onward? Existing amounts for those categories will be replaced.`}>
+              <Sparkles size={16} /> Use suggested plan from {monthLabel(year, month)}
             </ActionButton>
           </div>
         </Card>
@@ -90,6 +86,7 @@ export default async function BudgetPage({ searchParams }: { searchParams: { yea
       <div className="card mb-8 flex flex-wrap items-center gap-3 p-4">
         <div className="mr-auto">
           <p className="text-sm font-medium">{monthLabel(year, month)}</p>
+          <p className="text-xs text-muted">Budgets carry over to every later month until you change them.</p>
           <p className="text-sm text-muted">
             Spending budget <span className="num text-ink">{eur(totalBudgeted)}</span> of <span className="num text-ink">{eur(incomeBudget)}</span> income
             {incomeBudget > 0 && Math.abs(unassigned) > 0.5 && (
@@ -97,11 +94,6 @@ export default async function BudgetPage({ searchParams }: { searchParams: { yea
             )}
           </p>
         </div>
-        {!plans && (
-          <ActionButton action={copy} confirmText="Copy every budget amount from last month into this month?">
-            <Copy size={16} /> Copy last month
-          </ActionButton>
-        )}
         <Link href={`/money?year=${year}&month=${month}&view=categories`} className="btn-ghost">
           Edit budget vs actual <ArrowRight size={14} />
         </Link>

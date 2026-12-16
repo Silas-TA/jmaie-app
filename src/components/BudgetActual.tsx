@@ -22,6 +22,7 @@ export default function BudgetActual({ rows, year, month, includeHaircut, sectio
     <div className="space-y-4">
       <p className="text-sm text-muted">
         Type into <b className="text-ink">Budget</b> or <b className="text-ink">Actual</b> and press Enter to save.
+        A budget carries over to every later month; change it in any month and the new amount applies from then on.
         Use <b className="text-ink">Edit</b> on a section to rename it, rename or move its rows, delete rows or add new ones.
       </p>
       {sections.map((s) => (

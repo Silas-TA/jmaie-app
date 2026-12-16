@@ -95,10 +95,18 @@ export type BudgetRow = Category & { budgeted: number; actual: number; notes: st
 export async function getBudget(year: number, month: number): Promise<BudgetRow[]> {
   const [start, end] = monthRange(year, month);
   const cats = await getCategories(true);
-  const budgets = await q<{ category_id: string; budgeted_amount: string; notes: string | null }>(
-    `SELECT category_id, budgeted_amount, notes FROM budgets WHERE user_id = $3 AND year = $1 AND month = $2`,
+  // Budgets carry forward: each category uses the latest budget set in this
+  // month or any earlier one, so a change applies from that month onward.
+  // Hidden (archived) rows only show a budget set for this exact month.
+  const latest = await q<{ category_id: string; budgeted_amount: string; notes: string | null; year: number; month: number }>(
+    `SELECT DISTINCT ON (category_id) category_id, budgeted_amount, notes, year, month
+       FROM budgets
+      WHERE user_id = $3 AND (year < $1 OR (year = $1 AND month <= $2))
+      ORDER BY category_id, year DESC, month DESC`,
     [year, month, await uid()]
   );
+  const archived = new Set(cats.filter((c) => c.isArchived).map((c) => c.id));
+  const budgets = latest.filter((b) => !archived.has(b.category_id) || (b.year === year && b.month === month));
   const actuals = await q<{ category_id: string; total: string }>(
     `SELECT category_id, SUM(amount) AS total FROM transactions
       WHERE user_id = $3 AND date >= $1 AND date < $2 AND category_id IS NOT NULL
