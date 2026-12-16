@@ -7,7 +7,6 @@ import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { addCategoryRow, deleteCategoryRow, moveCategory, renameCategory, renameSection, setBudget, setCategoryActual } from "@/app/actions";
 import { unwrap, report } from "@/lib/unwrap";
 import { isHaircutExpense, type Section } from "@/lib/plan/budget";
-import HaircutToggle from "./HaircutToggle";
 
 type Row = { id: string; name: string; type: string; color: string; budgeted: number; actual: number; notes: string | null };
 
@@ -226,15 +225,7 @@ function Line({ r, income, year, month, includeHaircut, excluded, sections, curr
           )}
         </div>
       </div>
-      {locked && (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <HaircutToggle on={includeHaircut} compact />
-          <p className="text-xs text-muted">
-            {includeHaircut ? "Actual is the total of paid haircuts on the iCut page." : "Left out of your totals, along with iCut costs."}
-          </p>
-        </div>
-      )}
-      {!locked && excluded && <p className="mt-1 text-xs text-muted">Not counted while haircut income is switched off.</p>}
+
       {err && <p className="mt-1 text-xs text-bad">{err}</p>}
     </li>
   );

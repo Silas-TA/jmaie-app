@@ -10,13 +10,21 @@ export async function getSections(): Promise<Section[]> {
   return withLabels(labels);
 }
 
-/** Whether haircut income (and iCut costs) count in the main totals. On by default. */
+/**
+ * Haircut income and iCut costs never count in the Money pages: they live on
+ * the separate Haircuts page. Accounts without iCut have nothing to leave out.
+ */
 export async function getIncludeHaircut(): Promise<boolean> {
   const u = await me();
-  // Accounts without iCut have nothing to leave out.
-  if (!u.features.icut) return true;
-  return (await getUserSetting(u.id, "include_haircut")) !== "false";
+  return !u.features.icut;
 }
+
+/** A category that belongs to the Haircuts page (haircut income or iCut costs). */
+export const isHaircutCategory = (c: { type: string; name: string }) =>
+  c.type === "income_haircut" || isHaircutExpense(c.type, c.name);
+
+/** Money-page view of a list of categories/budget rows: haircut ones removed. */
+export const moneyOnly = <T extends { type: string; name: string }>(rows: T[]) => rows.filter((r) => !isHaircutCategory(r));
 
 export type Category = {
   id: string;
@@ -244,4 +252,24 @@ export async function getFrequentCategoryIds(limit = 8): Promise<string[]> {
     [limit, await uid()]
   );
   return rows.map((r) => r.category_id);
+}
+
+/** Haircut money only: earnings (paid cuts) vs what was spent from it, last n months. */
+export async function getHaircutTrend(year: number, month: number, n = 6) {
+  const startD = new Date(Date.UTC(year, month - n, 1));
+  const [, end] = monthRange(year, month);
+  const rows = await q<{ ym: string; direction: string; total: string }>(
+    `SELECT to_char(t.date, 'YYYY-MM') AS ym, t.direction::text AS direction, SUM(t.amount) AS total
+       FROM transactions t JOIN categories c ON c.id = t.category_id
+      WHERE t.user_id = $3 AND t.date >= $1 AND t.date < $2
+        AND (c.type::text = 'income_haircut' OR (c.type::text NOT LIKE 'income%' AND c.name ~* 'haircut business|icut'))
+      GROUP BY 1, 2`,
+    [startD.toISOString().slice(0, 10), end, await uid()]
+  );
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(Date.UTC(year, month - n + i, 1));
+    const ym = d.toISOString().slice(0, 7);
+    const sum = (dir: string) => rows.filter((r) => r.ym === ym && r.direction === dir).reduce((a, r) => a + Number(r.total), 0);
+    return { ym, label: d.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" }), income: sum("income"), spent: sum("expense") };
+  });
 }

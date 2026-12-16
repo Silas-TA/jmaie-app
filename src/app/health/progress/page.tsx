@@ -59,7 +59,7 @@ export default async function ProgressPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Health" title="Progress" sub={plans ? `Goal: ${goal} kg at ${TARGETS.weeklyGainMin}–${TARGETS.weeklyGainMax} kg a week` : goal ? `Goal: ${goal} kg` : "Set a goal weight in Settings to see how long it'll take"} />
+      <PageHeader eyebrow="Diet" title="Progress" sub={plans ? `Goal: ${goal} kg at ${TARGETS.weeklyGainMin}–${TARGETS.weeklyGainMax} kg a week` : goal ? `Goal: ${goal} kg` : "Set a goal weight in Settings to see how long it'll take"} />
       <HealthTabs active="/health/progress" />
 
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">

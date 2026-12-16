@@ -28,13 +28,13 @@ export function groupOf(type: string, name: string): Group {
  * rows get; `types` lists every category type shown in the section.
  */
 export const SECTIONS = [
-  { type: "income_other", types: ["income_salary", "income_haircut", "income_other"], label: "Income", color: "#10B981", income: true },
-  { type: "fixed", types: ["fixed"], label: "Fixed Expenses", color: "#64748B", income: false },
-  { type: "subscription", types: ["subscription"], label: "Subscriptions", color: "#D946EF", income: false },
-  { type: "family_giving", types: ["family_giving"], label: "Family & Giving", color: "#F59E0B", income: false },
-  { type: "debt", types: ["debt"], label: "Debt Repayment", color: "#F43F5E", income: false },
-  { type: "variable", types: ["variable"], label: "Miscellaneous", color: "#FB923C", income: false },
-  { type: "savings", types: ["savings"], label: "Savings", color: "#34D399", income: false, noBudget: true },
+  { type: "income_other", types: ["income_salary", "income_haircut", "income_other"], label: "Income", color: "#00845B", income: true },
+  { type: "fixed", types: ["fixed"], label: "Fixed Expenses", color: "#6B54E2", income: false },
+  { type: "subscription", types: ["subscription"], label: "Subscriptions", color: "#A48FF4", income: false },
+  { type: "family_giving", types: ["family_giving"], label: "Family & Giving", color: "#C5C7EE", income: false },
+  { type: "debt", types: ["debt"], label: "Debt Repayment", color: "#DA6438", income: false },
+  { type: "variable", types: ["variable"], label: "Miscellaneous", color: "#BFB2FC", income: false },
+  { type: "savings", types: ["savings"], label: "Savings", color: "#00845B", income: false, noBudget: true },
 ] as const;
 
 export type Section = { type: string; types: readonly string[]; label: string; color: string; income: boolean; noBudget?: boolean };

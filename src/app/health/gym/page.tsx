@@ -1,4 +1,4 @@
-import { HealthTabs } from "@/components/NavTabs";
+
 import Link from "next/link";
 import clsx from "clsx";
 import { Check, Pencil, ShieldAlert } from "lucide-react";
@@ -24,8 +24,7 @@ export default async function GymPage({ searchParams }: { searchParams: { day?: 
   if (!plans && (program.length === 0 || searchParams.edit)) {
     return (
       <>
-        <PageHeader eyebrow="Health" title="Gym" sub="Set up the days you train and the exercises for each." />
-        <HealthTabs active="/health/gym" />
+        <PageHeader eyebrow="Training" title="Gym" sub="Set up the days you train and the exercises for each." />
         <ProgramEditor initial={program.map((d) => ({ key: d.key, title: d.title, weekday: d.weekday, exercises: d.exercises.map((e) => ({ key: e.key, name: e.name, sets: e.sets, reps: e.reps })) }))} />
       </>
     );
@@ -51,12 +50,11 @@ export default async function GymPage({ searchParams }: { searchParams: { day?: 
   return (
     <>
       <PageHeader
-        eyebrow="Health"
+        eyebrow="Training"
         title="Gym"
         sub={plans ? "4 days a week · legs twice + a Friday finisher" : `${program.length} training day${program.length === 1 ? "" : "s"} a week`}
         right={!plans && <Link href="/health/gym?edit=1" className="btn-ghost !py-1.5 text-sm"><Pencil size={14} /> Edit training days</Link>}
       />
-      <HealthTabs active="/health/gym" />
 
       {/* This week */}
       <div className="card mb-5 grid grid-cols-7 gap-1 p-2">
@@ -70,7 +68,7 @@ export default async function GymPage({ searchParams }: { searchParams: { day?: 
             <Link
               key={label}
               href={plan ? `/health/gym?date=${d}&day=${plan.key}` : `/health/gym?date=${d}`}
-              className={clsx("flex flex-col items-center gap-1 rounded-xl py-2 text-xs", d === date ? "bg-accent/15 text-accent" : "text-muted hover:bg-raised")}
+              className={clsx("flex flex-col items-center gap-1 rounded-xl py-2 text-xs", d === date ? "bg-accent-soft text-accent" : "text-muted hover:bg-raised")}
             >
               <span className={clsx(isToday && "font-semibold text-ink")}>{label}</span>
               <span className={clsx("flex h-7 w-7 items-center justify-center rounded-full border text-[10px]",
@@ -95,7 +93,7 @@ export default async function GymPage({ searchParams }: { searchParams: { day?: 
             <div className="flex flex-wrap gap-1.5">
               {program.map((p) => (
                 <Link key={p.key} href={`/health/gym?date=${date}&day=${p.key}`}
-                  className={clsx("chip !py-1 text-xs", p.key === day.key ? "border-accent bg-accent/15 text-ink" : "text-muted")}>
+                  className={clsx("chip !py-1 text-xs", p.key === day.key ? "border-accent bg-accent-soft text-accent" : "text-muted")}>
                   {shortTitle(p.title)}
                 </Link>
               ))}

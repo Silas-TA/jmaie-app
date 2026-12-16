@@ -62,7 +62,7 @@ export default function DayFood({ date, meals, batch, recent, plans = true }: { 
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {options.slice(0, slot.kind === "main" ? 3 : 3).map((k) => (
                       <button key={k} onClick={() => setChoice({ ...choice, [slot.key]: k })}
-                        className={clsx("chip !py-1 text-xs", selected === k ? "border-accent bg-accent/15 text-ink" : "text-muted")}>
+                        className={clsx("chip !py-1 text-xs", selected === k ? "border-accent bg-accent-soft text-accent" : "text-muted")}>
                         {recipeByKey(k)!.name}
                       </button>
                     ))}

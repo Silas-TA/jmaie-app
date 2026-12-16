@@ -5,9 +5,9 @@ import { PageHeader, MonthNav, Card } from "@/components/ui";
 import GoalCard from "@/components/GoalCard";
 import NewGoal from "@/components/NewGoal";
 import ActionButton from "@/components/ActionButton";
-import { getBudget, getGoals, getIncludeHaircut, getSections } from "@/lib/finance";
+import { getBudget, getGoals, getSections, moneyOnly } from "@/lib/finance";
 import { eur, monthLabel, parseYM } from "@/lib/dates";
-import { PLAN_LINES, PLAN_TOTAL_INCOME, RULES, SAVINGS_PHASES, isHaircutExpense } from "@/lib/plan/budget";
+import { PLAN_INCOME, PLAN_LINES, RULES, SAVINGS_PHASES, isHaircutExpense } from "@/lib/plan/budget";
 import { INVESTING_BASICS, LITHUANIA_TAX, INVESTING_SOURCES } from "@/lib/plan/investing";
 import { applySuggestedPlan, copyPreviousBudget, createStarterGoals } from "@/app/actions";
 import { me } from "@/lib/session";
@@ -17,34 +17,35 @@ export const dynamic = "force-dynamic";
 export default async function BudgetPage({ searchParams }: { searchParams: { year?: string; month?: string } }) {
   const { year, month } = parseYM(searchParams);
   const plans = (await me()).features.plans;
-  const [rows, includeHaircut, sections, goals] = await Promise.all([getBudget(year, month), getIncludeHaircut(), getSections(), getGoals()]);
+  const [allRows, sections, goals] = await Promise.all([getBudget(year, month), getSections(), getGoals()]);
+  const rows = moneyOnly(allRows);
   const hasStarter = goals.some((g) => /emergency/i.test(g.name)) && goals.some((g) => /invest/i.test(g.name));
-  const counts = (r: { type: string; name: string }) => includeHaircut || (r.type !== "income_haircut" && !isHaircutExpense(r.type, r.name));
-  const incomeRows = rows.filter((r) => r.type.startsWith("income") && counts(r));
-  const totalBudgeted = rows.filter((r) => !r.type.startsWith("income") && r.type !== "savings" && !r.isArchived && counts(r)).reduce((a, r) => a + r.budgeted, 0);
-  const incomeBudget = incomeRows.reduce((a, r) => a + r.budgeted, 0) || (plans ? PLAN_TOTAL_INCOME : 0);
+  const incomeRows = rows.filter((r) => r.type.startsWith("income"));
+  const totalBudgeted = rows.filter((r) => !r.type.startsWith("income") && r.type !== "savings" && !r.isArchived).reduce((a, r) => a + r.budgeted, 0);
+  const incomeBudget = incomeRows.reduce((a, r) => a + r.budgeted, 0) || (plans ? PLAN_INCOME.salary : 0);
   const unassigned = incomeBudget - totalBudgeted;
 
   // Suggested plan split (for the explainer), one entry per section.
   const planByGroup = sections
     .filter((x) => !x.income)
-    .map((x) => ({ key: x.type, label: x.label, color: x.color, amount: PLAN_LINES.filter((l) => l.type === x.type).reduce((a, l) => a + l.amount, 0) }))
+    .map((x) => ({ key: x.type, label: x.label, color: x.color, amount: PLAN_LINES.filter((l) => l.type === x.type && !isHaircutExpense(l.type, l.name)).reduce((a, l) => a + l.amount, 0) }))
     .filter((g) => g.amount > 0);
+  const planTotal = planByGroup.reduce((a, g) => a + g.amount, 0);
 
   const apply = applySuggestedPlan.bind(null, year, month);
   const copy = copyPreviousBudget.bind(null, year, month);
 
   return (
     <>
-      <PageHeader eyebrow="Money" title="Budget & savings" sub={plans ? "Your monthly plan, savings goals and how to start investing." : "Your budget, savings goals and how to start investing."} right={<MonthNav base="/money/budget" year={year} month={month} />} />
+      <PageHeader title="Budget & savings" sub={plans ? "Your monthly plan, savings goals and how to start investing." : "Your budget, savings goals and how to start investing."} right={<MonthNav base="/money/budget" year={year} month={month} />} />
       <MoneyTabs active="/money/budget" />
 
       {plans && (
       <div className="mb-5 grid gap-5 lg:grid-cols-[1fr_360px]">
-        <Card title="Your plan at a glance" right={<span className="num text-sm text-muted">{eur(PLAN_TOTAL_INCOME, 0)} / month</span>}>
+        <Card title="Your plan at a glance" sub="Where each month's money is meant to go." right={<span className="num text-sm text-muted">{eur(planTotal, 0)} / month</span>}>
           <div className="flex h-4 w-full overflow-hidden rounded-full">
             {planByGroup.map((g) => (
-              <div key={g.key} title={g.label} style={{ width: `${(g.amount / PLAN_TOTAL_INCOME) * 100}%`, background: g.color }} />
+              <div key={g.key} title={g.label} style={{ width: `${(g.amount / planTotal) * 100}%`, background: g.color }} />
             ))}
           </div>
           <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -55,13 +56,13 @@ export default async function BudgetPage({ searchParams }: { searchParams: { yea
                   {g.label}
                 </p>
                 <p className="num text-lg font-semibold">{eur(g.amount, 0)}</p>
-                <p className="num text-xs text-muted">{Math.round((g.amount / PLAN_TOTAL_INCOME) * 100)}%</p>
+                <p className="num text-xs text-muted">{Math.round((g.amount / planTotal) * 100)}%</p>
               </li>
             ))}
           </ul>
           <p className="mt-4 text-sm text-muted">
-            Based on €1,200 salary + €500 from haircuts. Essential bills are a bit above the usual 50% because of the phone contract;
-            from March 2027 that €211 a month moves to savings and you&apos;ll save about 40%.
+            Your €{PLAN_INCOME.salary.toLocaleString("en-GB")} salary covers the spending; savings are on top. From March 2027 the phone
+            contract ends and that €211 a month can go to savings too.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <ActionButton action={apply} className="btn-primary" confirmText={`Set ${monthLabel(year, month)}'s budget to the suggested plan? Existing amounts for those categories will be replaced.`}>
@@ -73,9 +74,9 @@ export default async function BudgetPage({ searchParams }: { searchParams: { yea
           </div>
         </Card>
 
-        <Card title="Rules this plan follows">
+        <Card title="Rules this plan follows" sub="The habits behind the numbers.">
           <ul className="space-y-3">
-            {RULES.map((r) => (
+            {RULES.filter((r) => !/barber|haircut/i.test(r.title + r.body)).map((r) => (
               <li key={r.title}>
                 <p className="text-sm font-medium">{r.title}</p>
                 <p className="text-sm text-muted">{r.body}</p>
@@ -101,13 +102,13 @@ export default async function BudgetPage({ searchParams }: { searchParams: { yea
             <Copy size={16} /> Copy last month
           </ActionButton>
         )}
-        <Link href={`/money?year=${year}&month=${month}`} className="btn-ghost">
+        <Link href={`/money?year=${year}&month=${month}&view=categories`} className="btn-ghost">
           Edit budget vs actual <ArrowRight size={14} />
         </Link>
       </div>
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 id="goals" className="scroll-mt-6 text-lg font-semibold">Your savings goals</h2>
+        <h2 id="goals" className="scroll-mt-20 text-[17px] font-semibold">Your savings goals</h2>
         {plans && !hasStarter && (
           <ActionButton action={createStarterGoals} className="btn-primary">
             <ShieldCheck size={16} /> Add emergency fund + investing goals
@@ -119,11 +120,18 @@ export default async function BudgetPage({ searchParams }: { searchParams: { yea
         <NewGoal />
       </div>
 
+      <details className="card group p-5">
+        <summary className="flex cursor-pointer list-none items-center justify-between text-[15px] font-semibold">
+          Learn more: savings phases, investing and tax
+          <span className="text-sm font-normal text-muted group-open:hidden">Show</span>
+          <span className="hidden text-sm font-normal text-muted group-open:inline">Hide</span>
+        </summary>
+        <div className="mt-5">
       {plans && <>
-      <h2 className="mb-3 text-lg font-semibold">The three phases</h2>
+      <h2 className="mb-3 text-[15px] font-semibold">The three phases</h2>
       <ol className="mb-8 grid gap-4 lg:grid-cols-3">
         {SAVINGS_PHASES.map((p) => (
-          <li key={p.title} className="card p-4">
+          <li key={p.title} className="rounded-xl border border-line p-4">
             <p className="text-xs font-medium uppercase tracking-wide text-accent">{p.when}</p>
             <p className="mt-1 font-semibold">{p.title}</p>
             <p className="mt-2 text-sm"><span className="text-muted">Target: </span>{p.target}</p>
@@ -166,11 +174,13 @@ export default async function BudgetPage({ searchParams }: { searchParams: { yea
         </Card>
       </div>
 
-      <p className="mt-6 flex gap-2 rounded-xl border border-line bg-panel p-4 text-sm text-muted">
+      <p className="mt-6 flex gap-2 rounded-lg bg-raised p-4 text-sm text-muted">
         <Info size={16} className="mt-0.5 shrink-0" />
         This is general information, not personal financial advice, and tax rules change. Before opening an investment account or
         choosing what to buy, check the current rules with your bank or broker, or a licensed adviser.
       </p>
+        </div>
+      </details>
     </>
   );
 }

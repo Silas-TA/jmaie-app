@@ -2,58 +2,46 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  LayoutDashboard, Wallet, Scissors, Salad, Dumbbell, PieChart, MoreHorizontal,
-  Bot, Settings, LogOut, LineChart, BookOpen,
-} from "lucide-react";
+import { useEffect, useState } from "react";
+import { Wallet, Scissors, Salad, Dumbbell, Bot, Settings, LogOut, Menu, X } from "lucide-react";
 import clsx from "clsx";
 
 type Features = { icut: boolean; plans: boolean; ai: boolean };
-type Item = { href: string; label: string; icon: typeof Wallet; needs?: keyof Features };
+type Item = { href: string; label: string; icon: typeof Wallet; needs?: keyof Features; match: (p: string) => boolean };
 
-const SECTIONS: { title: string; items: Item[] }[] = [
-  {
-    title: "",
-    items: [{ href: "/", label: "Overview", icon: LayoutDashboard }],
-  },
-  {
-    title: "Money",
-    items: [
-      { href: "/money", label: "Transactions", icon: Wallet },
-      { href: "/money/budget", label: "Budget & savings", icon: PieChart },
-      { href: "/cuts", label: "iCut bookings", icon: Scissors, needs: "icut" },
-    ],
-  },
-  {
-    title: "Health",
-    items: [
-      { href: "/health", label: "Today's food", icon: Salad },
-      { href: "/health/meals", label: "Meal plan", icon: BookOpen, needs: "plans" },
-      { href: "/health/gym", label: "Gym", icon: Dumbbell },
-      { href: "/health/progress", label: "Progress", icon: LineChart },
-    ],
-  },
-  {
-    title: "Other",
-    items: [
-      { href: "/assistant", label: "AI assistant", icon: Bot },
-      { href: "/settings", label: "Settings", icon: Settings },
-    ],
-  },
+/** The three main areas, kept apart, plus training and settings. */
+const MAIN: Item[] = [
+  { href: "/", label: "Money", icon: Wallet, match: (p) => p === "/" || p.startsWith("/money") },
+  { href: "/cuts", label: "Haircuts", icon: Scissors, needs: "icut", match: (p) => p.startsWith("/cuts") },
+  { href: "/health", label: "Diet", icon: Salad, match: (p) => p === "/health" || p.startsWith("/health/meals") || p.startsWith("/health/progress") },
+  { href: "/health/gym", label: "Training", icon: Dumbbell, match: (p) => p.startsWith("/health/gym") },
 ];
 
-const MOBILE = [
-  { href: "/", label: "Home", icon: LayoutDashboard, match: (p: string) => p === "/" },
-  { href: "/money", label: "Money", icon: Wallet, match: (p: string) => p.startsWith("/money") || p.startsWith("/cuts") },
-  { href: "/health", label: "Food", icon: Salad, match: (p: string) => p === "/health" || p.startsWith("/health/meals") },
-  { href: "/health/gym", label: "Gym", icon: Dumbbell, match: (p: string) => p.startsWith("/health/gym") || p.startsWith("/health/progress") },
-  { href: "/more", label: "More", icon: MoreHorizontal, match: (p: string) => ["/more", "/assistant", "/settings"].some((x) => p.startsWith(x)) },
+const EXTRA: Item[] = [
+  { href: "/assistant", label: "AI assistant", icon: Bot, needs: "ai", match: (p) => p.startsWith("/assistant") },
+  { href: "/settings", label: "Settings", icon: Settings, match: (p) => p.startsWith("/settings") || p.startsWith("/more") },
 ];
 
-function isActive(path: string, href: string) {
-  if (href === "/") return path === "/";
-  if (href === "/money" || href === "/health") return path === href;
-  return path.startsWith(href);
+function NavList({ items, path, onPick }: { items: Item[]; path: string; onPick?: () => void }) {
+  return (
+    <ul className="space-y-0.5">
+      {items.map(({ href, label, icon: Icon, match }) => (
+        <li key={href}>
+          <Link
+            href={href}
+            onClick={onPick}
+            className={clsx(
+              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition",
+              match(path) ? "bg-accent-soft font-medium text-accent" : "text-muted hover:bg-raised hover:text-ink"
+            )}
+          >
+            <Icon size={17} />
+            {label}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export default function AppShell({ children, user }: {
@@ -61,58 +49,79 @@ export default function AppShell({ children, user }: {
   user: { username: string; features: Features } | null;
 }) {
   const path = usePathname();
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [path]);
   if (path.startsWith("/login") || path.startsWith("/invite") || !user) return <>{children}</>;
-  const show = (i: { needs?: keyof Features }) => !i.needs || user.features[i.needs];
+  const show = (i: Item) => !i.needs || user.features[i.needs];
+  const main = MAIN.filter(show);
+  const extra = EXTRA.filter(show);
+  const current = [...main, ...extra].find((i) => i.match(path));
+  const initials = user.username.slice(0, 2).toUpperCase();
+
+  const sidebar = (onPick?: () => void) => (
+    <>
+      <div className="mb-7 flex items-center gap-2.5 px-3">
+        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-sm font-bold text-white">J</div>
+        <span className="text-[15px] font-semibold">Jmaie</span>
+      </div>
+      <nav className="flex-1 overflow-y-auto">
+        <NavList items={main} path={path} onPick={onPick} />
+        <div className="my-4 border-t border-line" />
+        <NavList items={extra} path={path} onPick={onPick} />
+      </nav>
+      <form action="/api/logout" method="post">
+        <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted hover:bg-raised hover:text-ink">
+          <LogOut size={17} /> Sign out
+        </button>
+      </form>
+    </>
+  );
 
   return (
     <div className="min-h-dvh lg:flex">
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-panel px-3 py-5 lg:flex">
-        <div className="mb-6 flex items-center gap-2 px-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-sm font-bold text-white">J</div>
-          <span className="font-semibold">Jmaie</span>
-        </div>
-        <nav className="flex-1 space-y-5 overflow-y-auto">
-          {SECTIONS.map((s) => (
-            <div key={s.title || "top"}>
-              {s.title && <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted">{s.title}</p>}
-              <ul className="space-y-0.5">
-                {s.items.filter(show).map(({ href, label, icon: Icon }) => (
-                  <li key={href}>
-                    <Link
-                      href={href}
-                      className={clsx(
-                        "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition",
-                        isActive(path, href) ? "bg-accent/15 font-medium text-accent" : "text-muted hover:bg-raised hover:text-ink"
-                      )}
-                    >
-                      <Icon size={17} />
-                      {label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </nav>
-        <p className="mb-1 truncate px-3 text-xs text-muted">Signed in as <span className="text-ink">{user.username}</span></p>
-        <form action="/api/logout" method="post">
-          <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted hover:bg-raised hover:text-ink">
-            <LogOut size={17} /> Sign out
-          </button>
-        </form>
+        {sidebar()}
       </aside>
 
-      <main className="min-w-0 flex-1 pb-24 lg:pb-10">
-        <div className="mx-auto w-full max-w-6xl px-4 pt-5 sm:px-6 lg:px-8 lg:pt-8">{children}</div>
-      </main>
+      {/* Mobile drawer */}
+      {open && (
+        <div className="fixed inset-0 z-40 lg:hidden">
+          <button aria-label="Close menu" className="absolute inset-0 bg-ink/20" onClick={() => setOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 flex w-64 flex-col bg-panel px-3 py-5 shadow-xl">
+            <button aria-label="Close menu" onClick={() => setOpen(false)} className="absolute right-3 top-4 rounded-md p-1.5 text-muted hover:bg-raised"><X size={18} /></button>
+            {sidebar(() => setOpen(false))}
+          </aside>
+        </div>
+      )}
+
+      <div className="min-w-0 flex-1">
+        {/* Top bar */}
+        <header className="sticky top-0 z-30 flex h-[60px] items-center gap-3 border-b border-line bg-panel/95 px-4 backdrop-blur sm:px-6">
+          <button aria-label="Open menu" onClick={() => setOpen(true)} className="rounded-md p-1.5 text-muted hover:bg-raised hover:text-ink lg:hidden">
+            <Menu size={20} />
+          </button>
+          <p className="flex min-w-0 items-center gap-2 text-sm">
+            <span className="text-muted">Jmaie</span>
+            <span className="text-line">/</span>
+            <span className="truncate font-medium">{current?.label ?? "Home"}</span>
+          </p>
+          <Link href="/settings" aria-label="Settings" className="ml-auto flex h-8 w-8 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent">
+            {initials}
+          </Link>
+        </header>
+
+        <main className="pb-24 lg:pb-12">
+          <div className="mx-auto w-full max-w-6xl px-4 pt-6 sm:px-6 lg:px-8 lg:pt-8">{children}</div>
+        </main>
+      </div>
 
       {/* Mobile bottom bar */}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-panel/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
-        <ul className="grid grid-cols-5">
-          {MOBILE.map(({ href, label, icon: Icon, match }) => (
-            <li key={href}>
-              <Link href={href} className={clsx("flex flex-col items-center gap-1 py-2.5 text-[11px]", match(path) ? "text-accent" : "text-muted")}>
+        <ul className="flex">
+          {main.map(({ href, label, icon: Icon, match }) => (
+            <li key={href} className="flex-1">
+              <Link href={href} className={clsx("flex flex-col items-center gap-1 py-2.5 text-[11px]", match(path) ? "font-medium text-accent" : "text-muted")}>
                 <Icon size={20} />
                 {label}
               </Link>

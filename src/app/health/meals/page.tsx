@@ -76,7 +76,7 @@ export default async function MealsPage() {
 
   return (
     <>
-      <PageHeader eyebrow="Health" title="Meal plan" sub={`Lean bulk: ${PROFILE.startKg} kg → ${PROFILE.goalKg} kg, gentle on the stomach.`} />
+      <PageHeader eyebrow="Diet" title="Meal plan" sub={`Lean bulk: ${PROFILE.startKg} kg → ${PROFILE.goalKg} kg, gentle on the stomach.`} />
       <HealthTabs active="/health/meals" />
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">

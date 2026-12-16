@@ -117,7 +117,7 @@ export default function QuickAdd({ categories, frequent, today, sections }: { ca
                 type="button"
                 key={x.type}
                 onClick={() => pickSection(x.type)}
-                className={clsx("chip flex items-center gap-1.5", activeSection?.type === x.type ? "border-accent bg-accent/15 text-ink" : "text-muted hover:text-ink")}
+                className={clsx("chip flex items-center gap-1.5", activeSection?.type === x.type ? "border-accent bg-accent-soft text-accent" : "text-muted hover:text-ink")}
               >
                 <span className="h-2 w-2 rounded-full" style={{ background: x.color }} />
                 {x.label}
@@ -139,7 +139,7 @@ export default function QuickAdd({ categories, frequent, today, sections }: { ca
                   type="button"
                   key={c.id}
                   onClick={() => setCategoryId(categoryId === c.id ? null : c.id)}
-                  className={clsx("chip !py-1 text-sm", categoryId === c.id ? "border-accent bg-accent/15 text-ink" : "text-muted hover:text-ink")}
+                  className={clsx("chip !py-1 text-sm", categoryId === c.id ? "border-accent bg-accent-soft text-accent" : "text-muted hover:text-ink")}
                 >
                   {c.name}
                 </button>

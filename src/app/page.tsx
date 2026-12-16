@@ -1,143 +1,163 @@
 import Link from "next/link";
-import { ArrowRight, Dumbbell, Salad, Target, Scale } from "lucide-react";
-import { PageHeader, Card, Stat, Bar, MonthNav } from "@/components/ui";
-import QuickAdd from "@/components/QuickAdd";
-import HaircutToggle from "@/components/HaircutToggle";
-import { MoneyTrend } from "@/components/Charts";
-import { getCategories, getFrequentCategoryIds, getGoals, getMonthSummary, getSections, getTrend } from "@/lib/finance";
-import { getMeals, getProgram, getSets, getTargets, getWeights, rolling } from "@/lib/health";
-import { me } from "@/lib/session";
-import { eur, monthLabel, parseYM, todayISO, weekdayIndex, currentYM } from "@/lib/dates";
-import { PLAN_TOTAL_INCOME } from "@/lib/plan/budget";
+import clsx from "clsx";
+import { ArrowDownLeft, ArrowUpRight, Plus, TrendingUp, Wallet } from "lucide-react";
+import { PageHeader, Card, Stat, Bar, MonthNav, Pill } from "@/components/ui";
+import { MoneyTabs } from "@/components/NavTabs";
+import { CashFlow, Donut } from "@/components/Charts";
+import { getCategories, getMonthSummary, getSections, getTransactions, getTrend, isHaircutCategory } from "@/lib/finance";
+import { eur, monthLabel, parseYM, shiftMonth } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
 
 
-export default async function Overview({ searchParams }: { searchParams: { year?: string; month?: string } }) {
+
+function Change({ now, before, goodWhenUp = true }: { now: number; before: number; goodWhenUp?: boolean }) {
+  if (!before) return <span>No data for last month</span>;
+  const pct = Math.min(999, ((now - before) / Math.abs(before)) * 100);
+  const up = pct >= 0;
+  return (
+    <span className="flex items-center gap-1.5">
+      <Pill tone={up === goodWhenUp ? "good" : "bad"}>{up ? <ArrowUpRight size={12} /> : <ArrowDownLeft size={12} />}{Math.abs(pct).toFixed(1)}%</Pill>
+      vs. last month
+    </span>
+  );
+}
+
+const shortDate = (iso: string) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" });
+const cleanDesc = (d: string) => d.replace(/\s*\[hb:[^\]]+\]/, "");
+
+export default async function MoneyOverview({ searchParams }: { searchParams: { year?: string; month?: string } }) {
   const { year, month } = parseYM(searchParams);
-  const today = todayISO();
-  const isCurrent = year === currentYM().year && month === currentYM().month;
-  const user = await me();
-  const { icut, plans } = user.features;
-  const [s, trend, cats, frequent, goals, meals, sets, weights, sections, targets, program] = await Promise.all([
+  const prev = shiftMonth(year, month, -1);
+  const [s, p, trend, sections, cats, txs] = await Promise.all([
     getMonthSummary(year, month),
+    getMonthSummary(prev.year, prev.month),
     getTrend(year, month, 6),
-    getCategories(),
-    getFrequentCategoryIds(),
-    getGoals(),
-    getMeals(today),
-    getSets(today),
-    getWeights(60),
     getSections(),
-    getTargets(),
-    getProgram(),
+    getCategories(true),
+    getTransactions(year, month),
   ]);
-  const EXPENSE_SECTIONS = sections.filter((x) => !x.income && !x.noBudget);
-  const kcal = meals.reduce((a, m) => a + m.kcal, 0);
-  const protein = meals.reduce((a, m) => a + m.protein, 0);
-  const gymDay = program.find((d) => d.weekday === weekdayIndex(today)) ?? null;
-  const totalSets = gymDay?.exercises.reduce((a, e) => a + e.sets, 0) ?? 0;
-  const doneSets = sets.filter((x) => x.done).length;
-  const w = rolling(weights).at(-1);
-  const emergency = goals.find((g) => /emergency/i.test(g.name));
+
+  const haircutIds = new Set(cats.filter(isHaircutCategory).map((c) => c.id));
+  const recent = txs.filter((t) => !(t.categoryId && haircutIds.has(t.categoryId)) && !t.description.includes("[hb:")).slice(0, 6);
+  const spendSections = sections.filter((x) => !x.income && !x.noBudget);
+  const breakdown = spendSections.map((x) => ({ name: x.label, value: s.byType[x.type]?.actual ?? 0, budget: s.byType[x.type]?.budgeted ?? 0, color: x.color }));
+  const shownBreakdown = breakdown.filter((b) => b.value > 0 || b.budget > 0);
+  const totalSpent = breakdown.reduce((a, b) => a + b.value, 0);
+  const net = s.income - s.spent - s.saved;
+  const pNet = p.income - p.spent - p.saved;
 
   return (
     <>
       <PageHeader
-        eyebrow={new Date(today + "T12:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })}
-        title="Overview"
-        right={<div className="flex flex-wrap items-center gap-2">{icut && <HaircutToggle on={s.includeHaircut} />}<MonthNav base="/" year={year} month={month} /></div>}
+        title="Your money, at a glance."
+        sub={`Salary, spending and savings for ${monthLabel(year, month)}. Haircuts are kept on their own page.`}
+        right={
+          <>
+            <MonthNav base="/" year={year} month={month} />
+            <Link href={`/money?year=${year}&month=${month}`} className="btn-primary"><Plus size={15} /> Add transaction</Link>
+          </>
+        }
       />
+      <MoneyTabs active="/" />
 
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Income" value={eur(s.income)} tone="good" sub={!icut ? undefined : s.includeHaircut ? `Salary ${eur(s.salary, 0)} · iCut ${eur(s.haircut, 0)}` : `Salary ${eur(s.salary, 0)} · haircuts left out`} />
-        <Stat label="Spent" value={eur(s.spent)} sub={s.budgetedSpend ? `${Math.round((s.spent / s.budgetedSpend) * 100)}% of budget` : "No budget set yet"} />
-        <Stat label="Saved" value={eur(s.saved)} tone="accent" sub={plans ? `Plan: ${eur(480, 0)} / month` : `${Math.round(s.savingsRate * 100)}% of income`} />
-        {isCurrent ? (
-          <Stat label="Left to spend" value={eur(s.left)} tone={s.left < 0 ? "bad" : undefined} sub={!plans ? "Income minus spending and savings" : s.saved < 480 ? `Keep ${eur(480 - s.saved, 0)} of it for savings` : "Savings done for this month"} />
-        ) : (
-          <Stat label="Savings rate" value={`${Math.round(s.savingsRate * 100)}%`} tone={s.savingsRate >= 0.2 ? "good" : undefined} sub="Saved + left over, of income" />
-        )}
+      <div className="mb-5 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <Stat label="Total income" value={eur(s.income)} icon={ArrowDownLeft} tone="good" sub={<Change now={s.income} before={p.income} />} />
+        <Stat label="Total spent" value={eur(s.spent)} icon={ArrowUpRight} tone="bad" sub={<Change now={s.spent} before={p.spent} goodWhenUp={false} />} />
+        <Stat label="Left over" value={eur(net)} icon={Wallet} tone="accent" highlight sub={<Change now={net} before={pNet} />} />
+        <Stat label="Savings rate" value={`${Math.round(s.savingsRate * 100)}%`} icon={TrendingUp} tone="accent" sub={`${eur(s.saved, 0)} moved to savings`} />
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_400px]">
-        <div className="min-w-0 space-y-5">
-          <Card title={`Budget · ${monthLabel(year, month)}`} right={<Link href={`/money/budget?year=${year}&month=${month}`} className="flex items-center gap-1 text-xs text-accent">Open <ArrowRight size={12} /></Link>}>
-            {EXPENSE_SECTIONS.every((x) => !s.byType[x.type]?.budgeted) ? (
-              <p className="text-sm text-muted">
-                No budget for this month yet.{" "}
-                {plans ? (
-                  <><Link className="text-accent underline" href={`/money/budget?year=${year}&month=${month}`}>Set it up with the suggested plan</Link> (one click).</>
-                ) : (
-                  <>Add your income and spending rows on the <Link className="text-accent underline" href={`/money?year=${year}&month=${month}`}>Transactions</Link> page, then type a budget next to each.</>
-                )}
-              </p>
-            ) : (
-              <ul className="space-y-4">
-                {EXPENSE_SECTIONS.filter((x) => s.byType[x.type]?.budgeted || s.byType[x.type]?.actual).map((x) => {
-                  const v = s.byType[x.type];
-                  const over = v.budgeted > 0 && v.actual > v.budgeted;
-                  return (
-                    <li key={x.type}>
-                      <div className="mb-1.5 flex items-baseline justify-between text-sm">
-                        <span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: x.color }} />{x.label}</span>
-                        <span className="num text-muted"><span className={over ? "text-bad" : "text-ink"}>{eur(v.actual, 0)}</span> / {eur(v.budgeted, 0)}</span>
-                      </div>
-                      <Bar value={v.actual} max={v.budgeted} color={x.color} over={over} />
-                    </li>
-                  );
-                })}
+      <Card title="Cash flow" sub="Income and spending over the last 6 months." className="mb-5">
+        <CashFlow data={trend} />
+      </Card>
+
+      <div className="mb-5 grid gap-5 lg:grid-cols-2">
+        <Card title="Spending breakdown" sub="Where your money went this month.">
+          {totalSpent > 0 ? (
+            <div className="flex flex-col items-center gap-6 sm:flex-row">
+              <Donut data={breakdown} total={eur(totalSpent, 0)} />
+              <ul className="w-full flex-1 space-y-3">
+                {breakdown.filter((b) => b.value > 0).sort((a, b) => b.value - a.value).map((b) => (
+                  <li key={b.name} className="flex items-center gap-3 text-sm">
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: b.color }} />
+                    <span className="flex-1 truncate">{b.name}</span>
+                    <span className="num font-medium">{eur(b.value, 0)}</span>
+                    <span className="num w-10 text-right text-xs text-muted">{Math.round((b.value / totalSpent) * 100)}%</span>
+                  </li>
+                ))}
               </ul>
-            )}
-          </Card>
-          <Card title="Last 6 months">
-            <MoneyTrend data={trend} />
-          </Card>
-        </div>
+            </div>
+          ) : (
+            <p className="py-10 text-center text-sm text-muted">No spending logged this month yet.</p>
+          )}
+        </Card>
 
-        <div className="min-w-0 space-y-5">
-          {isCurrent && <QuickAdd categories={cats} frequent={frequent} today={today} sections={sections} />}
-
-          <div className="grid grid-cols-2 gap-3">
-            <Link href="/health" className="card p-4 hover:border-accent">
-              <p className="flex items-center gap-1.5 text-xs uppercase tracking-wide text-muted"><Salad size={14} /> Food today</p>
-              <p className="num mt-1.5 text-xl font-semibold">{kcal.toLocaleString("en-GB")}<span className="text-xs font-normal text-muted"> kcal</span></p>
-              {targets.kcal && <div className="mt-2"><Bar value={kcal} max={targets.kcal} color="rgb(var(--warn))" /></div>}
-              <p className="num mt-1 text-xs text-muted">{protein}{targets.protein ? ` / ${targets.protein}` : ""} g protein</p>
-            </Link>
-            <Link href="/health/gym" className="card p-4 hover:border-accent">
-              <p className="flex items-center gap-1.5 text-xs uppercase tracking-wide text-muted"><Dumbbell size={14} /> Gym</p>
-              {gymDay ? (
-                <>
-                  <p className="mt-1.5 truncate text-sm font-semibold">{(gymDay.title.split("·")[1] ?? gymDay.title).trim()}</p>
-                  <div className="mt-2"><Bar value={doneSets} max={totalSets} color="rgb(var(--good))" /></div>
-                  <p className="num mt-1 text-xs text-muted">{doneSets} / {totalSets} sets</p>
-                </>
-              ) : (
-                <p className="mt-1.5 text-sm text-muted">{program.length ? "Rest day" : "Set up your training days →"}</p>
-              )}
-            </Link>
-            <Link href="/health/progress" className="card p-4 hover:border-accent">
-              <p className="flex items-center gap-1.5 text-xs uppercase tracking-wide text-muted"><Scale size={14} /> Weight</p>
-              <p className="num mt-1.5 text-xl font-semibold">{w ? `${w.avg}` : "—"}<span className="text-xs font-normal text-muted"> kg</span></p>
-              <p className="mt-1 text-xs text-muted">{targets.goalKg ? `Goal ${targets.goalKg} kg` : "Weigh in on the Food page"}</p>
-            </Link>
-            <Link href="/money/budget#goals" className="card p-4 hover:border-accent">
-              <p className="flex items-center gap-1.5 text-xs uppercase tracking-wide text-muted"><Target size={14} /> Safety net</p>
-              {emergency ? (
-                <>
-                  <p className="num mt-1.5 text-xl font-semibold">{eur(emergency.current, 0)}</p>
-                  <div className="mt-2"><Bar value={emergency.current} max={emergency.target} color="rgb(var(--good))" /></div>
-                  <p className="num mt-1 text-xs text-muted">of {eur(emergency.target, 0)}</p>
-                </>
-              ) : (
-                <p className="mt-1.5 text-sm text-muted">Set up your emergency fund →</p>
-              )}
-            </Link>
-          </div>
-          {plans && <p className="text-xs text-muted">Monthly plan: {eur(PLAN_TOTAL_INCOME, 0)} in · {eur(PLAN_TOTAL_INCOME - 480, 0)} spending · {eur(480, 0)} saved.</p>}
-        </div>
+        <Card
+          title="Budget"
+          sub={s.budgetedSpend ? `${Math.round((s.spent / s.budgetedSpend) * 100)}% of this month's budget used.` : "No budget set for this month."}
+          right={<Link href={`/money/budget?year=${year}&month=${month}`} className="text-[13px] font-medium text-accent">Open</Link>}
+        >
+          {shownBreakdown.some((b) => b.budget > 0) ? (
+            <ul className="space-y-4">
+              {shownBreakdown.map((b) => {
+                const over = b.budget > 0 && b.value > b.budget;
+                return (
+                  <li key={b.name}>
+                    <div className="mb-1.5 flex items-baseline justify-between text-sm">
+                      <span>{b.name}</span>
+                      <span className="num text-muted"><span className={over ? "font-medium text-bad" : "text-ink"}>{eur(b.value, 0)}</span> / {eur(b.budget, 0)}</span>
+                    </div>
+                    <Bar value={b.value} max={b.budget} over={over} />
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="py-6 text-sm text-muted">
+              <Link className="font-medium text-accent" href={`/money/budget?year=${year}&month=${month}`}>Set a budget</Link> to see how each section is doing.
+            </p>
+          )}
+        </Card>
       </div>
+
+      <Card
+        title="Recent transactions"
+        sub="The latest ins and outs."
+        pad={false}
+        right={<Link href={`/money?year=${year}&month=${month}&view=list`} className="btn-ghost !px-3 !py-1.5">View all</Link>}
+      >
+        {recent.length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-line text-left text-xs text-muted">
+                  <th className="px-5 py-2.5 font-normal">Transaction</th>
+                  <th className="hidden px-5 py-2.5 font-normal sm:table-cell">Category</th>
+                  <th className="px-5 py-2.5 font-normal">Date</th>
+                  <th className="px-5 py-2.5 text-right font-normal">Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {recent.map((t) => (
+                  <tr key={t.id}>
+                    <td className="px-5 py-3 font-medium">{cleanDesc(t.description)}</td>
+                    <td className="hidden px-5 py-3 sm:table-cell">
+                      <span className="rounded-md bg-raised px-2 py-0.5 text-xs text-muted">{t.categoryName ?? "Uncategorised"}</span>
+                    </td>
+                    <td className="num px-5 py-3 text-muted">{shortDate(t.date)}</td>
+                    <td className={clsx("num px-5 py-3 text-right font-medium", t.direction === "income" ? "text-good" : "text-ink")}>
+                      {t.direction === "income" ? "+" : "−"}{eur(t.amount).replace("−", "")}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="px-5 pb-8 pt-4 text-center text-sm text-muted">Nothing logged this month yet.</p>
+        )}
+      </Card>
     </>
   );
 }
